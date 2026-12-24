@@ -165,7 +165,7 @@ function render(){
   if(i<0){$("out").innerHTML=list.map(p=>{const r=players.indexOf(p)+1;return`<button class="row r${r}" data-p="${p.name}"><span class="rank">${r}</span>${face(p.name)}<span class="grow"><b>${p.name}</b>${p.verified==="verified"?'<span class="vbadge" title="Join proved they own this username">\u2713</span>':p.verified==="claimed"?'<span class="vbadge cbadge" title="Claimed on a cracked server: ownership is not provable">\u25cb</span>':""}<small>${title(p.score)}, ${p.score} pts</small></span><span class="reg">${p.region}</span><span class="tags">${p.tiers.map((t,k)=>t?`<em class="t${t.slice(2)}" title="${modes[k]}">${icon[modes[k]]} ${t}</em>`:"").join("")}</span></button>`}).join("");return}
   const overall=p=>p.score>=180?1:p.score>=140?2:p.score>=100?3:p.score>=50?4:5;
   $("out").innerHTML=[1,2,3,4,5].map(n=>{
-    const inTier=list.filter(p=>i<0?overall(p)===n:p.tiers[i].slice(2)==n);
+    const inTier=list.filter(p=>i<0?overall(p)===n:p.tiers[i] && p.tiers[i].slice(2)==n);
     if(i>=0)inTier.sort((a,b)=>pts[b.tiers[i]]-pts[a.tiers[i]]);
     return`<div class="tier t${n}"><h2>Tier ${n}</h2><div class="chips">${inTier.map(p=>`<button class="chip" data-p="${p.name}">${face(p.name)}<span><b>${p.name}</b><small>${p.region}, ${i<0?p.score+" pts":p.tiers[i]}</small></span></button>`).join("")}</div></div>`}).join("");
 }
@@ -174,7 +174,7 @@ document.addEventListener("click",e=>{
   if(b.dataset.m){mode=b.dataset.m;render()}
   if(b.dataset.p){const p=players.find(x=>x.name===b.dataset.p);
     const best=modes[p.tiers.reduce((m,t,i)=>(pts[t]||0)>(pts[p.tiers[m]]||0)?i:m,0)];
-    $("pro").innerHTML=`<div class="who">${face(p.name)}<div><h2>${p.name}</h2><span>${title(p.score)}, region ${p.region}</span></div></div><div class="stats"><span><b>#${players.indexOf(p)+1}</b>Rank</span><span><b>${p.score}</b>Points</span><span><b>${best}</b>Best mode</span></div><div class="badges">${modes.map((m,i)=>`<span class="t${p.tiers[i].slice(2)}"><b>${p.tiers[i]||"None"}</b>${m}</span>`).join("")}</div>`;
+    $("pro").innerHTML=`<div class="who">${face(p.name)}<div><h2>${p.name}</h2><span>${title(p.score)}, region ${p.region}</span></div></div><div class="stats"><span><b>#${players.indexOf(p)+1}</b>Rank</span><span><b>${p.score}</b>Points</span><span><b>${best}</b>Best mode</span></div><div class="badges">${modes.map((m,i)=>`<span class="t${(p.tiers[i]||"").slice(2)}"><b>${p.tiers[i]||"None"}</b>${m}</span>`).join("")}</div>`;
     show3d(p.skin);
     $("dlg").showModal()}
 });
@@ -187,6 +187,22 @@ const PLAYERS=[
 ];
 players=PLAYERS.map(p=>({...p,skin:`https://minotar.net/skin/${p.name}`,score:p.tiers.reduce((s,t)=>s+(pts[t]||0),0)})).sort((a,b)=>b.score-a.score);
 status="";
+async function loadProfiles(){
+  try {
+    const res=await fetch(VERIFY_BASE+"/players",{cache:"no-store"});
+    if(!res.ok) throw new Error("Profile request failed");
+    const data=await res.json();
+    if(!Array.isArray(data.players)) throw new Error("Invalid profile response");
+    const merged=new Map(PLAYERS.map(p=>[p.name.toLowerCase(),p]));
+    for(const p of data.players){
+      if(!p || !/^\w{1,16}$/.test(p.name) || p.region!=="AS") continue;
+      const key=p.name.toLowerCase(), old=merged.get(key);
+      merged.set(key,{...p,...old,verified:p.verified,region:"AS"});
+    }
+    players=[...merged.values()].map(p=>({...p,tiers:Array.from({length:8},(_,i)=>p.tiers?.[i]||""),skin:`https://minotar.net/skin/${p.name}`,score:(p.tiers||[]).reduce((s,t)=>s+(pts[t]||0),0)})).sort((a,b)=>b.score-a.score);
+    status="";render();
+  } catch(e){status="Could not load profiles. Check the Worker /players endpoint.";render();}
+}
 let viewer=null;
 function show3d(skin){
   viewer?.dispose();viewer=null;
@@ -248,14 +264,14 @@ $("vget").onclick = async () => {
         $("vout").textContent = d.status === "verified"
           ? name + " is verified - the server confirmed they own this username."
           : name + " claimed this name on a cracked server (not provable ownership).";
-        const p = players.find(x => x.name.toLowerCase() === name.toLowerCase());
-        if (p) { p.verified = d.status; render(); }
+        await loadProfiles();
       }
     }, 4000);
   } catch (e) { $("vout").textContent = "Couldn't reach the verification server."; }
 };
 
 render();
+loadProfiles();
 </script>
 </body>
 </html>
