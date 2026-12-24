@@ -130,7 +130,7 @@ const modes=["Sword","Axe","UHC","Pot","SMP","Vanilla","NethOP","Mace"];
 const pts={HT1:60,LT1:45,HT2:30,LT2:20,HT3:10,LT3:6,HT4:4,LT4:3,HT5:2,LT5:1};
 // Edit players here. Tiers follow the order of "modes"; "" means unranked.
 let players=[],db=null,status="Loading players...";
-let mode="Overall",region="All";
+let mode="Overall",region="AS";
 // Put your server address here once it is online.
 const SERVER_IP="";
 const art={
@@ -157,9 +157,9 @@ function render(){
   const key=mode+region+(players.length>0),out=$("out");
   if(key!==shown){shown=key;out.classList.remove("enter");void out.offsetWidth;out.classList.add("enter")}
   $("nav").innerHTML=["Overall",...modes].map(m=>`<button data-m="${m}" aria-pressed="${m===mode}"><i aria-hidden="true">${icon[m]}</i>${m}</button>`).join("");
-  $("regions").innerHTML=["All","AS","NA","EU","OCE"].map(r=>`<button data-r="${r}" aria-pressed="${r===region}">${r}</button>`).join("");
+  $("regions").innerHTML=`<button aria-pressed="true" disabled>Asia</button>`;
   const q=$("q").value.trim().toLowerCase();
-  const list=players.filter(p=>p.name.toLowerCase().includes(q)&&(region==="All"||p.region===region));
+  const list=players.filter(p=>p.name.toLowerCase().includes(q)&&p.region==="AS");
   const i=modes.indexOf(mode);
   if(!list.length){$("out").textContent=status||(players.length?"No player matches that name. Try another spelling.":"No players ranked yet.");return}
   if(i<0){$("out").innerHTML=list.map(p=>{const r=players.indexOf(p)+1;return`<button class="row r${r}" data-p="${p.name}"><span class="rank">${r}</span>${face(p.name)}<span class="grow"><b>${p.name}</b>${p.verified==="verified"?'<span class="vbadge" title="Join proved they own this username">\u2713</span>':p.verified==="claimed"?'<span class="vbadge cbadge" title="Claimed on a cracked server: ownership is not provable">\u25cb</span>':""}<small>${title(p.score)}, ${p.score} pts</small></span><span class="reg">${p.region}</span><span class="tags">${p.tiers.map((t,k)=>t?`<em class="t${t.slice(2)}" title="${modes[k]}">${icon[modes[k]]} ${t}</em>`:"").join("")}</span></button>`}).join("");return}
@@ -171,7 +171,6 @@ function render(){
 }
 document.addEventListener("click",e=>{
   const b=e.target.closest("button");if(!b)return;
-  if(b.dataset.r){region=b.dataset.r;render()}
   if(b.dataset.m){mode=b.dataset.m;render()}
   if(b.dataset.p){const p=players.find(x=>x.name===b.dataset.p);
     const best=modes[p.tiers.reduce((m,t,i)=>(pts[t]||0)>(pts[p.tiers[m]]||0)?i:m,0)];
